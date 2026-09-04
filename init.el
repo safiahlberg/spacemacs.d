@@ -161,6 +161,7 @@ This function should only modify configuration layer settings."
           org-enable-bootstrap-support t
           ;; org-enable-reveal-js-support t
           org-enable-roam-support t
+          org-enable-roam-ui t
           org-roam-directory "~/Documents/org-roam"
           org-roam-dailies-directory "daily/"
           org-roam-dailies-capture-templates
