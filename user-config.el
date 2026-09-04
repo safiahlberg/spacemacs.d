@@ -4,6 +4,12 @@
 ;; General Configuration changes
 ;; ---------------------------------------
 
+;; Use spaces instead of tabs for indentation (globally)
+(setq-default indent-tabs-mode nil)
+
+;; YAML mode overrides the global setting, so force spaces
+(add-hook 'yaml-mode-hook (lambda () (setq indent-tabs-mode nil)))
+
 ;; ---------------------------------------
 ;; Line numbers
 ;; native line numbers taking up lots of space?
