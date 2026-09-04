@@ -7,8 +7,10 @@
 
 (with-eval-after-load 'org
   (setq
-   ;; Define the location of the file to hold tasks
-   org-default-notes-file "~/projects/todo-list.org"
+   ;; Define the location of the file to hold tasks.
+   ;; Deliberately outside ~/Documents/org-roam - a capture file with no
+   ;; :ID: drawer inside the vault would be invisible to org-roam linking.
+   org-default-notes-file "~/Documents/todo-list.org"
 
    ;; Define a kanban style set of stages for todo tasks
    org-todo-keywords '((sequence "TODO" "DOING" "BLOCKED" "REVIEW" "|" "DONE" "ARCHIVED"))

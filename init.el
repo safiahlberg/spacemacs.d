@@ -171,14 +171,11 @@ This function should only modify configuration layer settings."
                                 "#+title: %<%Y-%m-%d>\n")))
           org-roam-db-autosync-enable t
           org-want-todo-bindings t
-          org-enable-org-journal-support t
-          org-journal-dir "~/projects/journal/"
-          org-journal-file-format "%Y-%m-%d"
-          org-journal-date-prefix "#+TITLE: "
-          org-journal-date-format "%A, %B %d %Y"
-          org-journal-time-prefix "* "
-          org-journal-time-format ""
-          org-journal-carryover-items "TODO=\"TODO\"|TODO=\"DOING\"|TODO=\"BLOCKED\"|TODO=\"REVIEW\"")
+          ;; org-journal disabled - never wrote a file, and org-roam dailies
+          ;; (org-roam-dailies-directory above) already covers dated notes.
+          ;; Its org-journal-* settings pointed at a non-existent ~/projects/
+          ;; and were removed along with it.
+          org-enable-org-journal-support nil)
 
      ;;PlantUML
      ;; https://www.spacemacs.org/layers/+lang/plantuml/README.html
