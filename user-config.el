@@ -35,22 +35,50 @@
 (setq width-breakpoint 1440)
 (setq pos-adjustment 6)
 (setq height-adjustment 4)
+
+(defun safi/resize-frame (&optional frame)
+  "Size and position FRAME to fit the monitor it is currently displayed on.
+Uses `frame-monitor-workarea' rather than `display-pixel-width' and
+`display-pixel-height', which on X11 report the bounding box of every
+monitor combined instead of the one the frame is on.
+
+Also called from `display-monitors-changed-functions', which passes the
+affected terminal rather than a frame, so a non-frame argument is ignored."
+  (interactive)
+  (let ((frame (if (framep frame) frame (selected-frame))))
+    (when (display-graphic-p frame)
+      ;; A maximized or fullscreen frame has WM-owned geometry, which makes
+      ;; `set-frame-width' and friends silently do nothing.  The window manager
+      ;; then restores the pre-maximize geometry asynchronously, so wait for
+      ;; that to land before applying our own or it is simply overwritten
+      (when (frame-parameter frame 'fullscreen)
+        (set-frame-parameter frame 'fullscreen nil)
+        (sit-for 0.2))
+      (pcase-let* ((`(,monitor-x ,monitor-y ,monitor-width ,monitor-height)
+                    (frame-monitor-workarea frame))
+                   (wide (> monitor-width width-breakpoint))
+                   (resize-factor (if wide resize-factor-big resize-factor-small))
+                   (resized-height (- (/ monitor-height (frame-char-height frame))
+                                      height-adjustment))
+                   (resized-width (round (* (- (/ monitor-width (frame-char-width frame))
+                                               pos-adjustment)
+                                            resize-factor))))
+        (set-frame-height frame resized-height)
+        (set-frame-width frame resized-width)
+        (set-frame-position frame
+                            (+ monitor-x
+                               (if wide
+                                   (+ (- monitor-width
+                                         (round (* monitor-width resize-factor)))
+                                      pos-adjustment)
+                                 0))
+                            monitor-y)))))
+
+;; Re-run when a monitor is plugged in, removed, rotated or changes resolution
+(add-hook 'display-monitors-changed-functions #'safi/resize-frame)
+
 (when window-system
-  (let ((frame (selected-frame))
-        (resized-height (- (/ (display-pixel-height) (frame-char-height)) height-adjustment))
-        (resized-width (let ((resized-width (-  (/ (display-pixel-width) (frame-char-width)) pos-adjustment)))
-                         (if (> (display-pixel-width) width-breakpoint)
-                             (round (* resized-width resize-factor-big))
-                           (round (* resized-width resize-factor-small))
-                           ))))
-    (set-frame-height frame resized-height)
-    (set-frame-width frame resized-width)
-    (set-frame-position frame
-                        (if (> (display-pixel-width) width-breakpoint)
-                            (+ (- (display-pixel-width) (round (* (display-pixel-width) resize-factor-big))) pos-adjustment)
-                          0)
-                        0))
-  )
+  (safi/resize-frame))
 
 ;; ---------------------------------------
 ;;
