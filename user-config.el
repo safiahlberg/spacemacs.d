@@ -125,8 +125,9 @@
 (setenv "PATH" (concat (getenv "PATH") ":/home/safi/.local/bin"))
 (add-to-list 'exec-path "/home/safi/.local/bin")
 
-;; in dotspacemacs/user-config
-(when (memq window-system '(mac ns x))
+;; exec-path-from-shell is not installed here - it is in no layer and not in
+;; `dotspacemacs-additional-packages', so calling it raised void-function and
+;; aborted the load of this file, silently skipping every form below it.
+;; The PATH / exec-path lines above already do what it was wanted for.
+(when (fboundp 'exec-path-from-shell-initialize)
   (exec-path-from-shell-initialize))
-;; For non-windowed / daemon mode too:
-(exec-path-from-shell-initialize)
