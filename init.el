@@ -206,6 +206,9 @@ This function should only modify configuration layer settings."
              ranger-cleanup-on-disable t
              ranger-ignored-extensions '("mkv" "flv" "iso" "mp4"))
 
+     ;; Rust
+     rust
+
      ;; SPC ' runs shell in a popup buffer
      (shell :variables
             shell-default-shell 'vterm
