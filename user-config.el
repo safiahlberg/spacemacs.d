@@ -131,3 +131,26 @@
 ;; The PATH / exec-path lines above already do what it was wanted for.
 (when (fboundp 'exec-path-from-shell-initialize)
   (exec-path-from-shell-initialize))
+
+;; ---------------------------------------
+;; Org-roam - hub navigation
+;;
+;; Show filetags alongside titles in the node completion list.  The default
+;; `org-roam-node-display-template' is "${title}" only, so tags are invisible
+;; and cannot be typed to narrow the list.  With this, `SPC a o r f' then
+;; "hub" narrows to the five hub notes; "archive" shows what is retired.
+(with-eval-after-load 'org-roam
+  (setq org-roam-node-display-template
+        (concat "${title:*} " (propertize "${tags:20}" 'face 'org-tag))))
+
+;; Jump straight to a hub note, without needing to remember which titles
+;; are hubs.  Bound under `SPC o', the prefix Spacemacs reserves for users.
+(defun safi/org-roam-find-hub ()
+  "Find and open one of the org-roam hub notes, tagged :hub:."
+  (interactive)
+  (org-roam-node-find
+   nil nil
+   (lambda (node) (member "hub" (org-roam-node-tags node)))))
+
+(spacemacs/set-leader-keys "or" #'safi/org-roam-find-hub)
+;; ---------------------------------------
