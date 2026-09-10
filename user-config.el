@@ -30,10 +30,11 @@
 ;; ---------------------------------------
 
 ;; Set window size
-(setq resize-factor-small 0.90)
+(setq resize-factor-small 0.80)
 (setq resize-factor-big 0.50)
-;; Monitors wider than the laptop panel get the half-width, right-aligned
-;; treatment; the panel itself gets `resize-factor-small' at x=0
+;; Monitors wider than the laptop panel get the half-width treatment; the
+;; panel itself gets `resize-factor-small'.  Either way the frame is flush
+;; with the right-hand edge of the work area
 (setq width-breakpoint 1920)
 
 (defun safi/resize-frame (&optional frame)
@@ -79,8 +80,10 @@ affected terminal rather than a frame, so a non-frame argument is ignored."
                         (- outer-width chrome-width)
                         (- monitor-height chrome-height)
                         t)
+        ;; Right-align: the leftover strip is on the left, where it does not
+        ;; sit between the text and the edge of the screen
         (set-frame-position frame
-                            (+ monitor-x (if wide (- monitor-width outer-width) 0))
+                            (+ monitor-x (- monitor-width outer-width))
                             monitor-y)))))
 
 ;; Re-run when a monitor is plugged in, removed, rotated or changes resolution
