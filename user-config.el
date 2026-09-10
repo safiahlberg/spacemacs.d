@@ -32,9 +32,9 @@
 ;; Set window size
 (setq resize-factor-small 0.90)
 (setq resize-factor-big 0.50)
-(setq width-breakpoint 1440)
-(setq pos-adjustment 6)
-(setq height-adjustment 4)
+;; Monitors wider than the laptop panel get the half-width, right-aligned
+;; treatment; the panel itself gets `resize-factor-small' at x=0
+(setq width-breakpoint 1920)
 
 (defun safi/resize-frame (&optional frame)
   "Size and position FRAME to fit the monitor it is currently displayed on.
@@ -53,32 +53,53 @@ affected terminal rather than a frame, so a non-frame argument is ignored."
       ;; that to land before applying our own or it is simply overwritten
       (when (frame-parameter frame 'fullscreen)
         (set-frame-parameter frame 'fullscreen nil)
-        (sit-for 0.2))
+        (sit-for 0.5))
       (pcase-let* ((`(,monitor-x ,monitor-y ,monitor-width ,monitor-height)
                     (frame-monitor-workarea frame))
+                   (outer-size (alist-get 'outer-size (frame-geometry frame)))
+                   ;; The title bar, window-manager borders and scroll bar sit
+                   ;; outside the text area but inside the work area, so measure
+                   ;; what this WM actually draws instead of guessing at it.
+                   ;; Taking both halves from the same snapshot keeps the
+                   ;; difference right even when the geometry is momentarily
+                   ;; stale after an earlier resize
+                   (chrome-width (- (car outer-size) (frame-text-width frame)))
+                   (chrome-height (- (cdr outer-size) (frame-text-height frame)))
                    (wide (> monitor-width width-breakpoint))
                    (resize-factor (if wide resize-factor-big resize-factor-small))
-                   (resized-height (- (/ monitor-height (frame-char-height frame))
-                                      height-adjustment))
-                   (resized-width (round (* (- (/ monitor-width (frame-char-width frame))
-                                               pos-adjustment)
-                                            resize-factor))))
-        (set-frame-height frame resized-height)
-        (set-frame-width frame resized-width)
+                   (outer-width (round (* monitor-width resize-factor)))
+                   ;; Size in pixels, so the frame fills the work area exactly
+                   ;; rather than to the nearest whole character cell
+                   (frame-resize-pixelwise t))
+        ;; Set both dimensions in one call.  Under X11 a resize is a request to
+        ;; the window manager: the frame keeps reporting its old size until the
+        ;; ConfigureNotify comes back, so a `set-frame-width' issued right after
+        ;; `set-frame-height' recomputes from the stale height and cancels it out
+        (set-frame-size frame
+                        (- outer-width chrome-width)
+                        (- monitor-height chrome-height)
+                        t)
         (set-frame-position frame
-                            (+ monitor-x
-                               (if wide
-                                   (+ (- monitor-width
-                                         (round (* monitor-width resize-factor)))
-                                      pos-adjustment)
-                                 0))
+                            (+ monitor-x (if wide (- monitor-width outer-width) 0))
                             monitor-y)))))
 
 ;; Re-run when a monitor is plugged in, removed, rotated or changes resolution
 (add-hook 'display-monitors-changed-functions #'safi/resize-frame)
 
+;; Nothing may resize the frame behind our back afterwards.  `dotspacemacs-
+;; default-font' asks for Fira Code at :size 12.0, a *point* size: early in
+;; startup that resolves to a 16px cell and only settles on 15px once the
+;; display DPI is known.  With the default value that font change triggers an
+;; implied resize which keeps the line and column count and shrinks the frame
+;; by the ratio of the two cell sizes - about 5% short in each direction
+(setq frame-inhibit-implied-resize t)
+
+;; Resize once Emacs goes idle rather than here.  `dotspacemacs/user-config'
+;; runs while the font is still being resolved, so `frame-char-height' returns
+;; 20 at this point and 19 a moment later, and the frame ends up sized for a
+;; character cell it is not using
 (when window-system
-  (safi/resize-frame))
+  (run-with-idle-timer 0.5 nil #'safi/resize-frame))
 
 ;; ---------------------------------------
 ;;
