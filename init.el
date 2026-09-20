@@ -830,6 +830,10 @@ before packages are loaded."
   (setq org-config-file (file-truename (concat dotspacemacs-directory "org-config.el")))
   (load org-config-file)
 
+  ;; Markdown - live preview in an external browser
+  (setq markdown-config-file (file-truename (concat dotspacemacs-directory "markdown-config.el")))
+  (load markdown-config-file)
+
   ;; EShell Customisation
   ;; NOTE: Practicalli uses vterm for shell by default
   ;; (setq eshell-config-file (file-truename (concat dotspacemacs-directory "eshell-config.el")))
