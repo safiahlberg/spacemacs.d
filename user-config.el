@@ -212,3 +212,22 @@ affected terminal rather than a frame, so a non-frame argument is ignored."
 
 (spacemacs/set-leader-keys "or" #'safi/org-roam-find-hub)
 ;; ---------------------------------------
+
+;; ---------------------------------------
+;; Haskell project roots
+;;
+;; Projectile only recognises a directory as a project root by a VC dir, a
+;; `.projectile' file or one of `projectile-project-root-files'.  A bare
+;; `*.cabal' file is none of those: the `haskell-cabal' project *type* is
+;; detected by predicate only after a root has been found some other way,
+;; so a cabal package that is not under git gives "not in a project" from
+;; `SPC p f', and lsp-mode - which asks projectile for the root - falls back
+;; to prompting for one.  `stack.yaml' is already a marker.
+(with-eval-after-load 'projectile
+  (add-to-list 'projectile-project-root-files "cabal.project")
+  (add-to-list 'projectile-project-root-files "?*.cabal"))
+
+;; Same for project.el, the fallback lsp-mode tries when projectile has
+;; nothing.  Globs are allowed here
+(setq project-vc-extra-root-markers '("cabal.project" "stack.yaml" "*.cabal"))
+;; ---------------------------------------

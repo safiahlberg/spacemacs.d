@@ -120,6 +120,9 @@ This function should only modify configuration layer settings."
      ;; https://develop.spacemacs.org/layers/+lang/graphviz/README.html
      graphviz
 
+     ;; Haskell Layer
+     (haskell :variables haskell-completion-backend 'lsp)
+
      ;; add variable `helm-follow-mode-persistent t' for helm-follow-mode sticky
      ;; helm follow mode previews when scrolling through a helm list
      ;; - remembers use of C-c C-f in helm pop-up
