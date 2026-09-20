@@ -225,9 +225,77 @@ affected terminal rather than a frame, so a non-frame argument is ignored."
 ;; to prompting for one.  `stack.yaml' is already a marker.
 (with-eval-after-load 'projectile
   (add-to-list 'projectile-project-root-files "cabal.project")
-  (add-to-list 'projectile-project-root-files "?*.cabal"))
+  (add-to-list 'projectile-project-root-files "?*.cabal")
+  ;; Keep cabal build output out of the file index.  Without this
+  ;; `SPC p a' sees `dist-newstyle/.../FooSpec.dyn_o' as a second
+  ;; candidate for `FooSpec.hs' (it compares names sans extension) and
+  ;; prompts instead of jumping.  Only matters outside git; with a repo
+  ;; the alien indexer uses `git ls-files' and honours .gitignore.
+  (add-to-list 'projectile-globally-ignored-directories "dist-newstyle"))
+
+;; The helm layer sets `projectile-completion-system' to `helm', an option
+;; projectile has since removed.  Projectile now treats any function-valued
+;; setting as a custom reader and calls `(helm prompt choices)', which trips
+;; helm's "Initial input should be a string or nil" assertion whenever
+;; projectile has to prompt.  `default' goes through `completing-read',
+;; which helm-mode already takes over, so the UI is unchanged.
+(with-eval-after-load 'projectile
+  (setq projectile-completion-system 'default))
 
 ;; Same for project.el, the fallback lsp-mode tries when projectile has
 ;; nothing.  Globs are allowed here
 (setq project-vc-extra-root-markers '("cabal.project" "stack.yaml" "*.cabal"))
+;; ---------------------------------------
+
+;; ---------------------------------------
+;; Haskell - run only the tests for the file at point
+;;
+;; hspec-discover names each top-level group after its spec module minus
+;; the `Spec' suffix, so `src/Removing.hs' and `test/RemovingSpec.hs' both
+;; map to the hspec group "Removing".  hspec's `-m' filters on that name,
+;; and cabal passes it through with `--test-options', so one command covers
+;; both the source file and its spec.  Output goes to a `*compilation*'
+;; buffer, so `SPC c d' / `SPC e n' jump to failing test locations.
+(defun safi/haskell-test-module-name ()
+  "Return the hspec group name for the current buffer's module, or nil."
+  (when-let* ((file (buffer-file-name))
+              (base (file-name-base file)))
+    (string-remove-suffix "Spec" base)))
+
+(defun safi/haskell-test-file ()
+  "Run the hspec group belonging to the Haskell file in this buffer.
+With `C-u', prompt for an extra `-m' pattern to narrow to one `it'."
+  (interactive)
+  (let* ((module (or (safi/haskell-test-module-name)
+                     (user-error "Buffer is not visiting a file")))
+         (pattern (if current-prefix-arg
+                      (format "%s/%s" module
+                              (read-string (format "%s/" module)))
+                    module))
+         (default-directory (projectile-project-root))
+         (compilation-read-command nil))
+    (compile (format "cabal test --test-show-details=direct --test-options='-m %s'"
+                     (shell-quote-argument pattern)))))
+
+(defun safi/haskell-test-all ()
+  "Run the whole cabal test suite for the current project."
+  (interactive)
+  (let ((default-directory (projectile-project-root))
+        (compilation-read-command nil))
+    (compile "cabal test --test-show-details=direct")))
+
+(defun safi/haskell-test-rerun-failures ()
+  "Rerun only the hspec examples that failed last time."
+  (interactive)
+  (let ((default-directory (projectile-project-root))
+        (compilation-read-command nil))
+    (compile "cabal test --test-show-details=direct --test-options='--rerun'")))
+
+;; Under the major-mode leader: `, t t' (or `SPC m t t') in any Haskell buffer.
+(with-eval-after-load 'haskell-mode
+  (spacemacs/declare-prefix-for-mode 'haskell-mode "mt" "tests")
+  (spacemacs/set-leader-keys-for-major-mode 'haskell-mode
+    "tt" #'safi/haskell-test-file
+    "ta" #'safi/haskell-test-all
+    "tr" #'safi/haskell-test-rerun-failures))
 ;; ---------------------------------------

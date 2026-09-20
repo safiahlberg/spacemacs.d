@@ -149,7 +149,8 @@ This function should only modify configuration layer settings."
           lsp-ui-doc-enable nil                           ; doc hover popups
           lsp-ui-sideline-enable nil                      ; sidebar code actions visual indicator
           treemacs-space-between-root-nodes nil           ; spacing in treemacs views
-          lsp-log-io t                                    ; Log client-server json communication
+          lsp-log-io nil                                  ; Log client-server json communication
+          lsp-enable-text-document-color nil          ; HLS advertises colorProvider but has no handler -> "Method not Found" spam
           )
 
      markdown
