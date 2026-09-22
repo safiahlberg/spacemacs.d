@@ -303,36 +303,124 @@ With `C-u', prompt for an extra `-m' pattern to narrow to one `it'."
 ;; ---------------------------------------
 ;; Codewars - scaffold a kata from the trainer page open in Firefox
 ;;
-;; `codewars.el' lives in the kata repo, not here, so it stays next to the
-;; scripts it drives and travels with the checkout.  That makes it absent on
-;; any machine without the repo, hence the guard: a missing `load' target
-;; would abort this file and silently skip every form below it.
+;; `SPC o k' scaffolds into whichever kata repo fits, widening as it goes: the
+;; repo whose checkout you are in, else the one matching this project's
+;; `projectile-project-type', else the one claiming the current major mode,
+;; else whichever you pick.  One key for every language -- adding Java is one
+;; entry in `safi/codewars-repos' plus a `.el' in that repo.
 ;;
-;; `SPC o k' with the kata's trainer page open in Firefox writes
-;; `src/<Module>.hs' and `test/<Module>Spec.hs', registers both in the cabal
-;; file and builds, all in a `*codewars-new-kata*' compilation buffer.  With
-;; `C-u' it prompts for the kata URL and module name instead.  `SPC o' is the
-;; prefix Spacemacs reserves for users, as with `SPC o r' above.
-(let ((codewars-el (expand-file-name "~/project/haskell/codewars/scripts/codewars.el")))
-  (when (file-exists-p codewars-el)
-    (load codewars-el)
-    (spacemacs/set-leader-keys "ok" #'codewars-new-kata)))
+;; The projectile tier is what makes it work from a README or a `deps.edn' in
+;; a project of the right language, where no major mode would place the
+;; buffer; it is skipped if projectile is not loaded, so nothing here depends
+;; on it.
+;;
+;; Each repo's `.el' lives in the repo, not here, so it stays next to the
+;; scripts it drives and travels with the checkout.  That makes it absent on a
+;; machine without the repo, hence the `file-exists-p' guard when loading: a
+;; missing `load' target would abort this file and silently skip every form
+;; below it.  A repo that does not load leaves its command unbound and drops
+;; out of the registry on its own.
+;;
+;; `SPC o' is the prefix Spacemacs reserves for users, as with `SPC o r' above.
 
-;; The same thing for the Clojure kata repo, on `SPC o K'.  It writes
-;; `src/kyuN/kata_name.clj' and `test/kyuN/kata_name_test.clj' -- the kyu from
-;; the kata's rank, the name from its slug -- rewrites both `ns' forms to match
-;; the repo layout, then runs that kata's tests in a
-;; `*clojure-codewars-new-kata*' buffer.  That run is meant to be red: the stub
-;; is not a solution yet.  `C-u' prompts for the URL and the name, which is
-;; worth doing when the slug runs long (`mergesort-merge-function' for what the
-;; repo calls `merge').
-;;
-;; Every symbol in `clojure-codewars.el' carries the `clojure-codewars-' prefix
-;; precisely so it can be loaded alongside the Haskell one above, which owns the
-;; plain `codewars-' names.
-(let ((clojure-codewars-el
-       (expand-file-name "~/project/clojure/codewars/scripts/clojure-codewars.el")))
-  (when (file-exists-p clojure-codewars-el)
-    (load clojure-codewars-el)
-    (spacemacs/set-leader-keys "oK" #'clojure-codewars-new-kata)))
+(defvar safi/codewars-repos
+  '(("haskell" :root "~/project/haskell/codewars"
+               :file "scripts/codewars.el"
+               :command codewars-new-kata
+               :project-types (haskell-cabal haskell-stack)
+               :modes (haskell-mode haskell-cabal-mode literate-haskell-mode))
+    ("clojure" :root "~/project/clojure/codewars"
+               :file "scripts/clojure-codewars.el"
+               :command clojure-codewars-new-kata
+               :project-types (clojure-cli lein-test lein-midje boot-clj)
+               :modes (clojure-mode clojurec-mode clojurescript-mode)))
+  "Kata repos `safi/codewars-new-kata' can scaffold into.
+
+Each entry is (NAME :root DIR :file REL-EL :command SYM :project-types
+TYPES :modes MODES).  REL-EL is loaded from DIR at startup and has to
+define SYM as an `(interactive \"P\")' command taking a prefix argument,
+the way both `codewars-new-kata' and `clojure-codewars-new-kata' do.
+
+TYPES are `projectile-project-type' symbols and MODES major modes; both
+are fallbacks for working outside the kata repo itself, and either may
+be nil.  Adding a language is one entry here plus that `.el' in its
+repo -- for Java, :project-types (maven gradle gradlew).")
+
+(defun safi/codewars--available ()
+  "Entries of `safi/codewars-repos' whose command actually loaded.
+A repo absent from this machine leaves its command unbound, so it
+simply drops out rather than erroring at the point of use."
+  (seq-filter (lambda (entry) (fboundp (plist-get (cdr entry) :command)))
+              safi/codewars-repos))
+
+(defun safi/codewars--in-directory (dir)
+  "The kata repo whose checkout contains DIR, or nil.
+Deliberately a plain path test rather than `projectile-project-root':
+this is asking whether DIR is under one specific repo, which needs no
+project machinery and works in buffers projectile places nowhere."
+  (seq-find (lambda (entry)
+              (let ((root (expand-file-name (plist-get (cdr entry) :root))))
+                (and (file-directory-p root) (file-in-directory-p dir root))))
+            (safi/codewars--available)))
+
+(defun safi/codewars--for-project-type ()
+  "The kata repo matching the current project's type, or nil.
+Projectile reads the type off the project's own files, so this catches
+buffers no major mode would place -- a README, a `deps.edn', a dired
+listing -- as long as they are in a project of the right language."
+  (when (fboundp 'projectile-project-type)
+    (let ((type (ignore-errors (projectile-project-type))))
+      (and type
+           (seq-find (lambda (entry)
+                       (memq type (plist-get (cdr entry) :project-types)))
+                     (safi/codewars--available))))))
+
+(defun safi/codewars--for-major-mode ()
+  "The kata repo claiming the current buffer's major mode, or nil.
+The last resort before asking: a lone `.clj' in /tmp, or a scratch
+buffer, is in no project at all but still says which language it is."
+  (seq-find (lambda (entry)
+              (apply #'derived-mode-p (plist-get (cdr entry) :modes)))
+            (safi/codewars--available)))
+
+(defun safi/codewars--ask ()
+  "Ask which kata repo to scaffold into."
+  (let ((available (safi/codewars--available)))
+    (cond ((null available)
+           (user-error "No Codewars kata repo on this machine"))
+          ((null (cdr available)) (car available))
+          (t (assoc (completing-read "Scaffold a kata in: "
+                                     (mapcar #'car available) nil t)
+                    available)))))
+
+;;;###autoload
+(defun safi/codewars-new-kata (&optional ask)
+  "Scaffold the Codewars kata open in Firefox into whichever kata repo fits.
+
+Tried in order: the repo whose checkout this buffer is in; the repo
+matching the current project's `projectile-project-type'; the repo
+claiming the current major mode; failing all three, whichever you pick.
+Each tier reaches further than the last, so this works from inside the
+kata repo, from any project in that language, and from a stray file or
+scratch buffer in it.
+
+With a prefix argument ASK, the chosen repo's own command prompts for
+the kata URL and name rather than reading the trainer tab open in
+Firefox."
+  (interactive "P")
+  (let* ((entry (or (safi/codewars--in-directory default-directory)
+                    (safi/codewars--for-project-type)
+                    (safi/codewars--for-major-mode)
+                    (safi/codewars--ask)))
+         (command (plist-get (cdr entry) :command)))
+    (message "Codewars: scaffolding into the %s kata repo" (car entry))
+    (funcall command ask)))
+
+(dolist (entry safi/codewars-repos)
+  (let* ((root (expand-file-name (plist-get (cdr entry) :root)))
+         (el (expand-file-name (plist-get (cdr entry) :file) root)))
+    (when (file-exists-p el)
+      (load el nil t))))
+
+(spacemacs/set-leader-keys "ok" #'safi/codewars-new-kata)
 ;; ---------------------------------------
