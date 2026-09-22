@@ -299,3 +299,40 @@ With `C-u', prompt for an extra `-m' pattern to narrow to one `it'."
     "ta" #'safi/haskell-test-all
     "tr" #'safi/haskell-test-rerun-failures))
 ;; ---------------------------------------
+
+;; ---------------------------------------
+;; Codewars - scaffold a kata from the trainer page open in Firefox
+;;
+;; `codewars.el' lives in the kata repo, not here, so it stays next to the
+;; scripts it drives and travels with the checkout.  That makes it absent on
+;; any machine without the repo, hence the guard: a missing `load' target
+;; would abort this file and silently skip every form below it.
+;;
+;; `SPC o k' with the kata's trainer page open in Firefox writes
+;; `src/<Module>.hs' and `test/<Module>Spec.hs', registers both in the cabal
+;; file and builds, all in a `*codewars-new-kata*' compilation buffer.  With
+;; `C-u' it prompts for the kata URL and module name instead.  `SPC o' is the
+;; prefix Spacemacs reserves for users, as with `SPC o r' above.
+(let ((codewars-el (expand-file-name "~/project/haskell/codewars/scripts/codewars.el")))
+  (when (file-exists-p codewars-el)
+    (load codewars-el)
+    (spacemacs/set-leader-keys "ok" #'codewars-new-kata)))
+
+;; The same thing for the Clojure kata repo, on `SPC o K'.  It writes
+;; `src/kyuN/kata_name.clj' and `test/kyuN/kata_name_test.clj' -- the kyu from
+;; the kata's rank, the name from its slug -- rewrites both `ns' forms to match
+;; the repo layout, then runs that kata's tests in a
+;; `*clojure-codewars-new-kata*' buffer.  That run is meant to be red: the stub
+;; is not a solution yet.  `C-u' prompts for the URL and the name, which is
+;; worth doing when the slug runs long (`mergesort-merge-function' for what the
+;; repo calls `merge').
+;;
+;; Every symbol in `clojure-codewars.el' carries the `clojure-codewars-' prefix
+;; precisely so it can be loaded alongside the Haskell one above, which owns the
+;; plain `codewars-' names.
+(let ((clojure-codewars-el
+       (expand-file-name "~/project/clojure/codewars/scripts/clojure-codewars.el")))
+  (when (file-exists-p clojure-codewars-el)
+    (load clojure-codewars-el)
+    (spacemacs/set-leader-keys "oK" #'clojure-codewars-new-kata)))
+;; ---------------------------------------
