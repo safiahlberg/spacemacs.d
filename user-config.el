@@ -309,6 +309,13 @@ With `C-u', prompt for an extra `-m' pattern to narrow to one `it'."
 ;; else whichever you pick.  One key for every language -- adding Java is one
 ;; entry in `safi/codewars-repos' plus a `.el' in that repo.
 ;;
+;; The new solution file replaces this buffer in the current window, so
+;; `SPC o k' lands you in the kata rather than in the compilation buffer.
+;; That is driven by the `wrote <path>' line every repo's `new-kata.sh'
+;; prints, so a new language gets it for free as long as its script prints
+;; the same line -- and because that line comes before the build or test run
+;; at the end of those scripts, the kata opens while the run is still going.
+;;
 ;; The projectile tier is what makes it work from a README or a `deps.edn' in
 ;; a project of the right language, where no major mode would place the
 ;; buffer; it is skipped if projectile is not loaded, so nothing here depends
@@ -393,6 +400,65 @@ buffer, is in no project at all but still says which language it is."
                                      (mapcar #'car available) nil t)
                     available)))))
 
+(defun safi/codewars--scaffolded-file (buffer root)
+  "The solution file the scaffolder reported writing in BUFFER, or nil.
+Every repo's `new-kata.sh' prints a `wrote <path>' block naming the
+solution file first and the test file under it, relative to the repo
+root, so one reader serves every language.  Nil unless BUFFER really is
+a scaffold run in ROOT and the file it names is on disk.
+
+The match needs the line's own newline: this is read from a process
+filter, where output arrives in arbitrary chunks and a bare `$' would
+happily match a path torn in half at the end of one."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (and (file-in-directory-p default-directory root)
+           (save-excursion
+             (goto-char (point-min))
+             (when (re-search-forward "^wrote \\([^ \t].*?\\)[ \t]*\n" nil t)
+               (let ((file (expand-file-name (match-string 1) root)))
+                 (and (file-exists-p file) file))))))))
+
+(defun safi/codewars--open-when-scaffolded (root)
+  "Arrange for the next scaffold run in ROOT to open its solution file.
+The scaffolders run under `compile', so the files do not exist yet when
+the command returns.  This watches the output instead of the exit
+status and visits the solution in the window `SPC o k' was pressed in,
+leaving the compilation buffer where `compile' put it.
+
+Watching the output rather than waiting for the process is the point:
+both scripts print their `wrote' block as soon as the files are on
+disk, then go on to build (Haskell) or run the kata's tests (Clojure).
+Those take a second or two and cannot fail informatively -- the Clojure
+run is red by design -- so there is nothing to wait for.  The kata
+opens straight away and the build or test run carries on behind it.
+
+`find-file' is deferred to a timer rather than called here: this runs
+inside a process filter, and visiting a Haskell or Clojure file can
+start a language server, which has no business happening mid-filter.
+
+One shot: whichever hook fires first tears down both, so a run that
+dies before writing anything -- no trainer tab open, say -- leaves
+nothing installed."
+  (let ((window (selected-window)))
+    (letrec ((cleanup (lambda ()
+                        (remove-hook 'compilation-filter-hook watch)
+                        (remove-hook 'compilation-finish-functions give-up)))
+             (watch (lambda ()
+                      (let ((file (safi/codewars--scaffolded-file
+                                   (current-buffer) root)))
+                        (when file
+                          (funcall cleanup)
+                          (run-at-time
+                           0 nil
+                           (lambda ()
+                             (when (window-live-p window)
+                               (with-selected-window window
+                                 (find-file file)))))))))
+             (give-up (lambda (_buffer _status) (funcall cleanup))))
+      (add-hook 'compilation-filter-hook watch)
+      (add-hook 'compilation-finish-functions give-up))))
+
 ;;;###autoload
 (defun safi/codewars-new-kata (&optional ask)
   "Scaffold the Codewars kata open in Firefox into whichever kata repo fits.
@@ -406,14 +472,20 @@ scratch buffer in it.
 
 With a prefix argument ASK, the chosen repo's own command prompts for
 the kata URL and name rather than reading the trainer tab open in
-Firefox."
+Firefox.
+
+The new solution file is opened in this window as soon as the
+scaffolder has written it, without waiting for the build or test run
+that follows; that stays in the compilation buffer."
   (interactive "P")
   (let* ((entry (or (safi/codewars--in-directory default-directory)
                     (safi/codewars--for-project-type)
                     (safi/codewars--for-major-mode)
                     (safi/codewars--ask)))
-         (command (plist-get (cdr entry) :command)))
+         (command (plist-get (cdr entry) :command))
+         (root (expand-file-name (plist-get (cdr entry) :root))))
     (message "Codewars: scaffolding into the %s kata repo" (car entry))
+    (safi/codewars--open-when-scaffolded root)
     (funcall command ask)))
 
 (dolist (entry safi/codewars-repos)
