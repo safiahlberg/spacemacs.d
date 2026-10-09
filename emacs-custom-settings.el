@@ -42,7 +42,7 @@
        kaocha-runner keycast lcr ligature link-hint list-utils live-py-mode
        livid-mode llama load-env-vars log4e lorem-ipsum lsp-haskell lsp-mode
        lsp-origami lsp-treemacs lsp-ui lv macrostep magit magit-section
-       magit-todos markdown-mode markdown-toc maven-test-mode meghanada
+       magit-todos markdown-mode markdown-toc maven-test-mode
        multi-line multi-term multi-vterm multiple-cursors mvn nameless
        nerd-icons nodejs-repl npm-mode open-junk-file org org-category-capture
        org-cliplink org-contrib org-download org-journal org-mime org-pomodoro

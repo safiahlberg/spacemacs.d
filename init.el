@@ -131,7 +131,7 @@ This function should only modify configuration layer settings."
      html
 
      ;; Java
-     (java :variables java-backend 'meghanada)
+     (java :variables java-backend 'lsp)
 
      javascript
      json
