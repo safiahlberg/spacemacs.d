@@ -282,7 +282,8 @@ This function should only modify configuration layer settings."
    ;; `:location' property: '(your-package :location "~/path/to/your-package/")
    ;; Also include the dependencies as they will not be resolved automatically.
    dotspacemacs-additional-packages '(catppuccin-theme
-                                      clojure-essential-ref)
+                                      clojure-essential-ref
+                                      envrc)
 
    ;; A list of packages that cannot be updated.
    dotspacemacs-frozen-packages '()
@@ -842,6 +843,11 @@ before packages are loaded."
   ;; NOTE: Practicalli uses vterm for shell by default
   ;; (setq eshell-config-file (file-truename (concat dotspacemacs-directory "eshell-config.el")))
   ;; (load eshell-config-file)
+
+  ;; direnv - buffer-local environment from each project's .envrc,
+  ;; also passed to processes started from those buffers (e.g. cider-jack-in).
+  ;; Enabled last so its hook runs before other modes' hooks.
+  (envrc-global-mode)
 
   )
 
