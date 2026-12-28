@@ -211,6 +211,12 @@ affected terminal rather than a frame, so a non-frame argument is ignored."
    (lambda (node) (member "hub" (org-roam-node-tags node)))))
 
 (spacemacs/set-leader-keys "or" #'safi/org-roam-find-hub)
+
+;; The org layer binds these in `:init', but its `:after org-roam' delays
+;; `:init' too, so `u' is missing from `SPC a o r' until org-roam has loaded.
+;; `org-roam-ui-mode' is autoloaded, and loads org-roam itself.
+(spacemacs/set-leader-keys "aoru" #'org-roam-ui-mode)
+(spacemacs/set-leader-keys-for-major-mode 'org-mode "ru" #'org-roam-ui-mode)
 ;; ---------------------------------------
 
 ;; ---------------------------------------
